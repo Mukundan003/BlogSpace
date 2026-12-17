@@ -1,30 +1,86 @@
 
 const express = require("express");
+const mongoose = require("mongoose");
 const Blog = require("../models/blog");
+const User = require("../models/User");
 const authMiddleware = require("../middleware/authMiddleware");
 
 const router = express.Router();
+const allowedCategories = [
+    "Technology",
+    "Lifestyle",
+    "Education",
+    "Programming",
+    "Business",
+    "General",
+    "Other",
+    "Web Development",
+    "Productivity"
+];
+
+const escapeRegex = value =>
+    value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const normalizeTags = tags => {
+    if (!Array.isArray(tags)) return null;
+
+    return tags
+        .filter(tag => typeof tag === "string")
+        .map(tag => tag.trim())
+        .filter(Boolean);
+};
+
+const sendMongooseError = (res, error) => {
+    if (error.name === "ValidationError") {
+        return res.status(400).json({
+            message: Object.values(error.errors)[0]?.message || "Invalid blog data"
+        });
+    }
+
+    return res.status(500).json({
+        message: "Server error"
+    });
+};
 
 // POST: Create a new blog
 router.post("/", authMiddleware, async (req, res) => {
     try {
         const { title, content, category, cover, status, tags } = req.body;
 
-        // Validate required fields
-        if (!title || !content) {
+        if (typeof title !== "string" || !title.trim() ||
+            typeof content !== "string" || !content.trim()) {
             return res.status(400).json({
                 message: "Title and content are required"
             });
         }
 
-        // Create blog
+        if (status !== undefined && !["draft", "published"].includes(status)) {
+            return res.status(400).json({
+                message: "Status must be draft or published"
+            });
+        }
+
+        if (category !== undefined && !allowedCategories.includes(category)) {
+            return res.status(400).json({
+                message: "Invalid category"
+            });
+        }
+
+        const normalizedTags = normalizeTags(tags === undefined ? [] : tags);
+
+        if (normalizedTags === null) {
+            return res.status(400).json({
+                message: "Tags must be an array"
+            });
+        }
+
         const newBlog = await Blog.create({
-            title,
-            content,
+            title: title.trim(),
+            content: content.trim(),
             category: category || "General",
             cover: cover || "",
             status: status === "published" ? "published" : "draft",
-            tags: Array.isArray(tags) ? tags : [],
+            tags: normalizedTags,
             author: req.user.id
         });
 
@@ -35,15 +91,10 @@ router.post("/", authMiddleware, async (req, res) => {
 
     } catch (error) {
         console.error("Create Blog Error:", error);
-
-        res.status(500).json({
-            message: "Server error while creating blog"
-        });
+        return sendMongooseError(res, error);
     }
 });
 
-
-const mongoose = require("mongoose");
 
 // PUT: Update an existing blog
 router.put("/:id", authMiddleware, async (req, res) => {
@@ -72,9 +123,24 @@ router.put("/:id", authMiddleware, async (req, res) => {
             });
         }
 
-        if (title !== undefined) blog.title = title;
-        if (content !== undefined) blog.content = content;
-        if (category !== undefined) blog.category = category;
+        if (title !== undefined) {
+            if (typeof title !== "string" || !title.trim()) {
+                return res.status(400).json({ message: "Title cannot be empty" });
+            }
+            blog.title = title.trim();
+        }
+        if (content !== undefined) {
+            if (typeof content !== "string" || !content.trim()) {
+                return res.status(400).json({ message: "Content cannot be empty" });
+            }
+            blog.content = content.trim();
+        }
+        if (category !== undefined) {
+            if (!allowedCategories.includes(category)) {
+                return res.status(400).json({ message: "Invalid category" });
+            }
+            blog.category = category;
+        }
         if (cover !== undefined) blog.cover = cover;
         if (status !== undefined) {
             if (!["draft", "published"].includes(status)) {
@@ -85,12 +151,14 @@ router.put("/:id", authMiddleware, async (req, res) => {
             blog.status = status;
         }
         if (tags !== undefined) {
-            if (!Array.isArray(tags)) {
+            const normalizedTags = normalizeTags(tags);
+
+            if (normalizedTags === null) {
                 return res.status(400).json({
                     message: "Tags must be an array"
                 });
             }
-            blog.tags = tags;
+            blog.tags = normalizedTags;
         }
 
         await blog.save();
@@ -102,10 +170,7 @@ router.put("/:id", authMiddleware, async (req, res) => {
 
     } catch (error) {
         console.error("Update Blog Error:", error);
-
-        res.status(500).json({
-            message: "Server error while updating blog"
-        });
+        return sendMongooseError(res, error);
     }
 });
 
@@ -213,7 +278,33 @@ router.get("/:id", async (req, res) => {
 // GET: Retrieve all blogs
 router.get("/", async (req, res) => {
     try {
-        const blogs = await Blog.find({ status: "published" })
+        const search = typeof req.query.search === "string"
+            ? req.query.search.trim()
+            : "";
+        const category = typeof req.query.category === "string"
+            ? req.query.category.trim()
+            : "";
+        const query = { status: "published" };
+
+        if (category && category !== "all") {
+            query.category = category;
+        }
+
+        if (search) {
+            const safeSearch = escapeRegex(search);
+            const matchingUsers = await User.find({
+                name: { $regex: safeSearch, $options: "i" }
+            }).select("_id").lean();
+
+            query.$or = [
+                { title: { $regex: safeSearch, $options: "i" } },
+                { content: { $regex: safeSearch, $options: "i" } },
+                { tags: { $regex: safeSearch, $options: "i" } },
+                { author: { $in: matchingUsers.map(user => user._id) } }
+            ];
+        }
+
+        const blogs = await Blog.find(query)
             .populate("author", "name email")
             .sort({ createdAt: -1 });
 

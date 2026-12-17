@@ -60,6 +60,8 @@
             <select id="blogCategory" name="category" required>
               <option value="">Choose a category</option>
               <option value="Technology">Technology</option>
+              <option value="Business">Business</option>
+              <option value="General">General</option>
               <option value="Web Development">Web Development</option>
               <option value="Programming">Programming</option>
               <option value="Productivity">Productivity</option>
@@ -80,6 +82,17 @@
             >
           </div>
 
+        </div>
+
+        <div class="form-group">
+          <label for="blogTags">Tags (optional)</label>
+          <input
+            type="text"
+            id="blogTags"
+            name="tags"
+            placeholder="technology, mongodb, tutorial"
+          >
+          <p class="field-hint">Separate tags with commas.</p>
         </div>
 
         <div class="form-group">

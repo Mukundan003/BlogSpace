@@ -106,6 +106,10 @@ Base URL: `http://localhost:5000/api`
 | PUT | `/blogs/:id` | JWT/author | Update an author's blog |
 | DELETE | `/blogs/:id` | JWT/author | Delete an author's blog |
 
+`GET /blogs` supports `search` and `category` query parameters. Search matches title,
+content, tags and author name; category filtering accepts values such as Technology,
+Lifestyle, Education, Programming, Business, General and Other.
+
 Protected requests use:
 
 ```http

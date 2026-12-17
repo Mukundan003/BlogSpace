@@ -22,9 +22,17 @@ if (homeBlogList) {
     })[char]);
   }
 
-  async function readPublishedPosts() {
+  async function readPublishedPosts(search = "", category = "all") {
     try {
-      const response = await fetch("http://localhost:5000/api/blogs");
+      const params = new URLSearchParams();
+
+      if (search) params.set("search", search);
+      if (category && category !== "all") params.set("category", category);
+
+      const query = params.toString();
+      const response = await fetch(
+        `http://localhost:5000/api/blogs${query ? `?${query}` : ""}`
+      );
       const data = await response.json();
 
       if (!response.ok) {
@@ -79,7 +87,10 @@ if (homeBlogList) {
   }
 
   async function renderPublishedPosts() {
-    const posts = await readPublishedPosts();
+    const query = searchInput.value.trim();
+    const category = categoryFilter.value;
+    homeBlogList.innerHTML = '<p>Loading published stories...</p>';
+    const posts = await readPublishedPosts(query, category);
 
     if (posts === null) {
       homeBlogList.replaceChildren();
@@ -90,23 +101,7 @@ if (homeBlogList) {
       return;
     }
 
-    const query = searchInput.value.trim().toLowerCase();
-    const category = categoryFilter.value;
-
-    const filteredPosts = posts.filter(post => {
-      const matchesQuery = [
-        post.title,
-        post.category,
-        post.content
-      ].some(value =>
-        String(value || "").toLowerCase().includes(query)
-      );
-
-      const matchesCategory =
-        category === "all" || post.category === category;
-
-      return matchesQuery && matchesCategory;
-    });
+    const filteredPosts = posts;
 
     homeBlogList.replaceChildren();
 
@@ -231,7 +226,11 @@ if (homeBlogList) {
     }
   }
 
-  searchInput.addEventListener("input", renderPublishedPosts);
+  let searchTimer;
+  searchInput.addEventListener("input", () => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(renderPublishedPosts, 250);
+  });
   categoryFilter.addEventListener("change", renderPublishedPosts);
 
   closeArticleButton.addEventListener("click", () => {
@@ -579,6 +578,7 @@ if (blogForm) {
   const titleInput = document.getElementById("blogTitle");
   const categoryInput = document.getElementById("blogCategory");
   const coverInput = document.getElementById("blogCover");
+  const tagsInput = document.getElementById("blogTags");
   const contentInput = document.getElementById("blogContent");
   const characterCount = document.getElementById("characterCount");
   const blogMessage = document.getElementById("blogMessage");
@@ -673,6 +673,7 @@ if (blogForm) {
       titleInput.value = post.title || "";
       categoryInput.value = post.category || "";
       coverInput.value = post.cover || "";
+      tagsInput.value = Array.isArray(post.tags) ? post.tags.join(", ") : "";
       contentInput.value = post.content || "";
       editorHeading.textContent = "Edit your blog";
       editorStatus.textContent = post.status === "published" ? "Published post" : "Draft";
@@ -764,7 +765,10 @@ if (blogForm) {
         cover,
         content: content || " ",
         status,
-        tags: []
+        tags: tagsInput.value
+          .split(",")
+          .map(tag => tag.trim())
+          .filter(Boolean)
       };
       const url = editingPostId
         ? `http://localhost:5000/api/blogs/${encodeURIComponent(editingPostId)}`

@@ -1,0 +1,200 @@
+
+const express = require("express");
+const Blog = require("../models/blog");
+const authMiddleware = require("../middleware/authMiddleware");
+
+const router = express.Router();
+
+// POST: Create a new blog
+router.post("/", authMiddleware, async (req, res) => {
+    try {
+        const { title, content, category, cover, status, tags } = req.body;
+
+        // Validate required fields
+        if (!title || !content) {
+            return res.status(400).json({
+                message: "Title and content are required"
+            });
+        }
+
+        // Create blog
+        const newBlog = await Blog.create({
+            title,
+            content,
+            category: category || "General",
+            cover: cover || "",
+            status: status === "published" ? "published" : "draft",
+            tags: Array.isArray(tags) ? tags : [],
+            author: req.user.id
+        });
+
+        res.status(201).json({
+            message: "Blog created successfully!",
+            blog: newBlog
+        });
+
+    } catch (error) {
+        console.error("Create Blog Error:", error);
+
+        res.status(500).json({
+            message: "Server error while creating blog"
+        });
+    }
+});
+
+
+const mongoose = require("mongoose");
+
+// PUT: Update an existing blog
+router.put("/:id", authMiddleware, async (req, res) => {
+    try {
+        const { title, content, category, cover, status, tags } = req.body;
+        const blogId = req.params.id;
+
+        if (!mongoose.isValidObjectId(blogId)) {
+            return res.status(400).json({
+                message: "Invalid blog ID"
+            });
+        }
+
+        const blog = await Blog.findById(blogId);
+
+        if (!blog) {
+            return res.status(404).json({
+                message: "Blog not found"
+            });
+        }
+
+        // Only the author can update their blog
+        if (blog.author.toString() !== req.user.id) {
+            return res.status(403).json({
+                message: "You are not authorized to edit this blog"
+            });
+        }
+
+        if (title !== undefined) blog.title = title;
+        if (content !== undefined) blog.content = content;
+        if (category !== undefined) blog.category = category;
+        if (cover !== undefined) blog.cover = cover;
+        if (status !== undefined) {
+            if (!["draft", "published"].includes(status)) {
+                return res.status(400).json({
+                    message: "Status must be draft or published"
+                });
+            }
+            blog.status = status;
+        }
+        if (tags !== undefined) {
+            if (!Array.isArray(tags)) {
+                return res.status(400).json({
+                    message: "Tags must be an array"
+                });
+            }
+            blog.tags = tags;
+        }
+
+        await blog.save();
+
+        res.status(200).json({
+            message: "Blog updated successfully!",
+            blog
+        });
+
+    } catch (error) {
+        console.error("Update Blog Error:", error);
+
+        res.status(500).json({
+            message: "Server error while updating blog"
+        });
+    }
+});
+
+// DELETE: Delete an existing blog
+router.delete("/:id", authMiddleware, async (req, res) => {
+    try {
+        const blogId = req.params.id;
+
+        if (!mongoose.isValidObjectId(blogId)) {
+            return res.status(400).json({
+                message: "Invalid blog ID"
+            });
+        }
+
+        const blog = await Blog.findById(blogId);
+
+        if (!blog) {
+            return res.status(404).json({
+                message: "Blog not found"
+            });
+        }
+
+        // Only the author can delete their blog
+        if (blog.author.toString() !== req.user.id) {
+            return res.status(403).json({
+                message: "You are not authorized to delete this blog"
+            });
+        }
+
+        await blog.deleteOne();
+
+        res.status(200).json({
+            message: "Blog deleted successfully!"
+        });
+
+    } catch (error) {
+        console.error("Delete Blog Error:", error);
+
+        res.status(500).json({
+            message: "Server error while deleting blog"
+        });
+    }
+});
+
+
+// GET: Retrieve blogs created by the logged-in user
+router.get("/my", authMiddleware, async (req, res) => {
+    try {
+        const blogs = await Blog.find({
+            author: req.user.id
+        })
+            .populate("author", "name email")
+            .sort({ createdAt: -1 });
+
+        res.status(200).json({
+            message: "Your blogs retrieved successfully!",
+            count: blogs.length,
+            blogs
+        });
+
+    } catch (error) {
+        console.error("Get My Blogs Error:", error);
+
+        res.status(500).json({
+            message: "Server error while retrieving your blogs"
+        });
+    }
+});
+
+// GET: Retrieve all blogs
+router.get("/", async (req, res) => {
+    try {
+        const blogs = await Blog.find({ status: "published" })
+            .populate("author", "name email")
+            .sort({ createdAt: -1 });
+
+        res.status(200).json({
+            message: "Blogs retrieved successfully!",
+            count: blogs.length,
+            blogs
+        });
+
+    } catch (error) {
+        console.error("Get Blogs Error:", error);
+
+        res.status(500).json({
+            message: "Server error while retrieving blogs"
+        });
+    }
+});
+
+module.exports = router;

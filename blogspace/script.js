@@ -22,26 +22,16 @@ if (homeBlogList) {
     })[char]);
   }
 
-  function readPublishedPosts() {
+  async function readPublishedPosts() {
     try {
-      const posts = JSON.parse(
-        localStorage.getItem("blogspace_posts") || "[]"
-      );
+      const response = await fetch("http://localhost:5000/api/blogs");
+      const data = await response.json();
 
-      if (!Array.isArray(posts)) return [];
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load published blogs.");
+      }
 
-      return posts
-        .filter(post =>
-          post &&
-          post.status === "published" &&
-          typeof post.title === "string" &&
-          typeof post.content === "string"
-        )
-        .sort((a, b) =>
-          String(b.updatedAt || b.createdAt || "").localeCompare(
-            String(a.updatedAt || a.createdAt || "")
-          )
-        );
+      return Array.isArray(data.blogs) ? data.blogs : [];
     } catch (error) {
       console.error("Unable to load published blogs:", error);
       return null;
@@ -73,23 +63,11 @@ if (homeBlogList) {
   }
 
   function getAuthorName(post) {
-    try {
-      const users = JSON.parse(
-        localStorage.getItem("blogspace_users") || "[]"
-      );
-
-      const author = Array.isArray(users)
-        ? users.find(user => user.id === post.userId)
-        : null;
-
-      return author?.fullName || "BlogSpace Writer";
-    } catch {
-      return "BlogSpace Writer";
-    }
+    return post.author?.name || "BlogSpace Writer";
   }
 
-  function renderPublishedPosts() {
-    const posts = readPublishedPosts();
+  async function renderPublishedPosts() {
+    const posts = await readPublishedPosts();
 
     if (posts === null) {
       homeBlogList.replaceChildren();
@@ -277,16 +255,9 @@ document.querySelectorAll("[data-toggle-password]").forEach(button => {
 
 // Hash a demo password before storing it.
 // This is educational only, not production authentication.
-async function hashDemoPassword(password) {
-  const data = new TextEncoder().encode(password);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
 
-  return Array.from(new Uint8Array(hashBuffer))
-    .map(byte => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
+/* ===== Registration using Backend API ===== */
 
-// Register a demo account
 const registerForm = document.getElementById("registerForm");
 
 if (registerForm) {
@@ -302,53 +273,36 @@ if (registerForm) {
     message.className = `form-message ${type}`;
   }
 
-  // Show a helpful message while typing a confirmation password
   confirmInput.addEventListener("input", () => {
     if (!confirmInput.value) {
       showRegisterMessage("", "");
-      return;
-    }
-
-    if (passwordInput.value !== confirmInput.value) {
+    } else if (passwordInput.value !== confirmInput.value) {
       showRegisterMessage("Passwords do not match.", "error");
     } else {
       showRegisterMessage("Passwords match.", "success");
     }
   });
 
-  registerForm.addEventListener("submit", async event => {
+  registerForm.addEventListener("submit", async (event) => {
     event.preventDefault();
 
-    if (!registerForm.reportValidity()) return;
-
-    const fullName = document.getElementById("fullName")
-      .value.trim();
+    const name = document.getElementById("fullName").value.trim();
     const email = document.getElementById("registerEmail")
       .value.trim().toLowerCase();
     const password = passwordInput.value;
-    const confirmPassword = confirmInput.value;
 
-    if (fullName.length < 2) {
-      showRegisterMessage(
-        "Please enter a name with at least 2 characters.",
-        "error"
-      );
-      return;
-    }
+    if (!registerForm.reportValidity()) return;
 
     if (password.length < 8) {
       showRegisterMessage(
-        "Your password must contain at least 8 characters.",
+        "Password must contain at least 8 characters.",
         "error"
       );
       return;
     }
 
-    if (password !== confirmPassword) {
-      showRegisterMessage(
-        "Passwords do not match. Please try again.",
-        "error"
-      );
+    if (password !== confirmInput.value) {
+      showRegisterMessage("Passwords do not match.", "error");
       return;
     }
 
@@ -356,41 +310,22 @@ if (registerForm) {
     submitButton.textContent = "Creating account...";
 
     try {
-      // Read previously registered demo accounts
-      const users = JSON.parse(
-        localStorage.getItem("blogspace_users") || "[]"
+      const response = await fetch(
+        "http://localhost:5000/api/auth/register",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ name, email, password })
+        }
       );
 
-      if (!Array.isArray(users)) {
-        throw new Error("Invalid account data.");
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Registration failed.");
       }
-
-      const emailExists = users.some(
-        user => user.email === email
-      );
-
-      if (emailExists) {
-        showRegisterMessage(
-          "An account with this email already exists.",
-          "error"
-        );
-        return;
-      }
-
-      const passwordHash = await hashDemoPassword(password);
-
-      users.push({
-        id: crypto.randomUUID(),
-        fullName,
-        email,
-        passwordHash,
-        createdAt: new Date().toISOString()
-      });
-
-      localStorage.setItem(
-        "blogspace_users",
-        JSON.stringify(users)
-      );
 
       showRegisterMessage(
         "Account created successfully! You can now log in.",
@@ -399,25 +334,10 @@ if (registerForm) {
 
       registerForm.reset();
 
-      // Reset password visibility controls
-      document.querySelectorAll("[data-toggle-password]")
-        .forEach(button => {
-          const field = document.getElementById(
-            button.dataset.togglePassword
-          );
-
-          if (field) field.type = "password";
-          button.textContent = "Show";
-          button.setAttribute("aria-label", "Show password");
-        });
-
     } catch (error) {
       console.error("Registration error:", error);
+      showRegisterMessage(error.message, "error");
 
-      showRegisterMessage(
-        "Unable to save your account. Check browser storage and try again.",
-        "error"
-      );
     } finally {
       submitButton.disabled = false;
       submitButton.textContent = "Create Account →";
@@ -425,7 +345,7 @@ if (registerForm) {
   });
 }
 
-/* ===== Login page functionality ===== */
+/* ===== Login using Backend API ===== */
 
 const loginForm = document.getElementById("loginForm");
 
@@ -442,7 +362,6 @@ if (loginForm) {
 
   loginForm.addEventListener("submit", async event => {
     event.preventDefault();
-    sessionStorage.removeItem("blogspace_session");
 
     if (!loginForm.reportValidity()) return;
 
@@ -455,63 +374,43 @@ if (loginForm) {
     loginButton.textContent = "Verifying...";
 
     try {
-      // Read accounts created by the Register page
-      const savedUsers = localStorage.getItem("blogspace_users");
-      const users = JSON.parse(savedUsers || "[]");
+      const response = await fetch(
+        "http://localhost:5000/api/auth/login",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ email, password })
+        }
+      );
 
-      if (!Array.isArray(users)) {
-        throw new Error("Invalid account data.");
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Invalid email or password.");
       }
 
-      // Find the registered account by email
-      const user = users.find(account => account.email === email);
+      // Save the backend token and user details
+      localStorage.setItem("blogspace_token", data.token);
 
-      if (!user) {
-        showLoginMessage(
-          "Invalid email or password.",
-          "error"
-        );
-        return;
-      }
-
-      // Hash the entered password using the same demo method
-      const enteredPasswordHash = await hashDemoPassword(password);
-
-      // Compare hashes instead of comparing raw passwords
-      if (enteredPasswordHash !== user.passwordHash) {
-        showLoginMessage(
-          "Invalid email or password.",
-          "error"
-        );
-        return;
-      }
-
-      // Save only basic identity information in the demo session
       sessionStorage.setItem(
         "blogspace_session",
         JSON.stringify({
-          userId: user.id,
-          fullName: user.fullName,
-          email: user.email,
-          loggedInAt: new Date().toISOString()
+          userId: data.user.id,
+          fullName: data.user.name,
+          email: data.user.email
         })
       );
 
-      showLoginMessage(
-        "Login successful! Opening your dashboard...",
-        "success"
-      );
+      showLoginMessage("Login successful!", "success");
 
-      // The Dashboard page will be built in the next step
       window.location.href = "dashboard.html";
 
     } catch (error) {
       console.error("Login error:", error);
+      showLoginMessage(error.message, "error");
 
-      showLoginMessage(
-        "Unable to verify your account. Check browser storage and try again.",
-        "error"
-      );
     } finally {
       loginButton.disabled = false;
       loginButton.textContent = "Log In →";
@@ -525,21 +424,16 @@ const dashboardPage = document.querySelector(".dashboard-page");
 
 if (dashboardPage) {
   const sessionKey = "blogspace_session";
-  const postsKey = "blogspace_posts";
-
+  const token = localStorage.getItem("blogspace_token");
   let currentUser = null;
 
-  // Safely read the demo login session
   try {
-    currentUser = JSON.parse(
-      sessionStorage.getItem(sessionKey) || "null"
-    );
+    currentUser = JSON.parse(sessionStorage.getItem(sessionKey) || "null");
   } catch {
     currentUser = null;
   }
 
-  // Redirect users who are not logged in
-  if (!currentUser || !currentUser.userId) {
+  if (!token || !currentUser?.userId) {
     window.location.replace("login.html");
   } else {
     initializeDashboard();
@@ -551,7 +445,6 @@ if (dashboardPage) {
     const sidebarAvatar = document.getElementById("sidebarAvatar");
     const postsTableBody = document.getElementById("postsTableBody");
     const dashboardMessage = document.getElementById("dashboardMessage");
-
     const firstName = currentUser.fullName.trim().split(/\s+/)[0];
 
     welcomeName.textContent = firstName;
@@ -563,26 +456,6 @@ if (dashboardPage) {
       dashboardMessage.className = `form-message ${type}`;
     }
 
-    // Read all saved posts
-    function getAllPosts() {
-      const raw = localStorage.getItem(postsKey);
-      const posts = JSON.parse(raw || "[]");
-
-      if (!Array.isArray(posts)) {
-        throw new Error("Invalid blog data.");
-      }
-
-      return posts;
-    }
-
-    // Only show posts owned by the current demo user
-    function getMyPosts() {
-      return getAllPosts().filter(
-        post => post.userId === currentUser.userId
-      );
-    }
-
-    // Safely display user-provided text in HTML
     function escapeHTML(value) {
       return String(value ?? "").replace(/[&<>"']/g, char => ({
         "&": "&amp;",
@@ -593,160 +466,90 @@ if (dashboardPage) {
       })[char]);
     }
 
-    function renderDashboard() {
+    async function loadDashboardPosts() {
+      postsTableBody.innerHTML = '<tr><td colspan="4" class="empty-state">Loading your posts...</td></tr>';
+
       try {
-        const posts = getMyPosts();
+        const response = await fetch("http://localhost:5000/api/blogs/my", {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const data = await response.json();
 
-        const published = posts.filter(
-          post => post.status === "published"
-        ).length;
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to load your posts.");
+        }
 
-        const drafts = posts.filter(
-          post => post.status === "draft"
-        ).length;
+        const posts = Array.isArray(data.blogs) ? data.blogs : [];
+        const published = posts.filter(post => post.status === "published").length;
+        const drafts = posts.filter(post => post.status === "draft").length;
 
-        document.getElementById("totalPosts").textContent =
-          posts.length;
-
-        document.getElementById("publishedPosts").textContent =
-          published;
-
-        document.getElementById("draftPosts").textContent =
-          drafts;
+        document.getElementById("totalPosts").textContent = posts.length;
+        document.getElementById("publishedPosts").textContent = published;
+        document.getElementById("draftPosts").textContent = drafts;
 
         if (posts.length === 0) {
-          postsTableBody.innerHTML = `
-            <tr>
-              <td colspan="4" class="empty-state">
-                You haven't created any blog posts yet.
-                <br><br>
-                <a href="create-blog.html" class="text-link">
-                  Create your first blog →
-                </a>
-              </td>
-            </tr>
-          `;
+          postsTableBody.innerHTML = '<tr><td colspan="4" class="empty-state">You haven\'t created any blog posts yet.<br><br><a href="create-blog.html" class="text-link">Create your first blog →</a></td></tr>';
           return;
         }
 
         postsTableBody.innerHTML = posts.map(post => {
-          const status = post.status === "published"
-            ? "published"
-            : "draft";
-
-          return `
-            <tr>
-              <td class="post-title-cell">
-                ${escapeHTML(post.title)}
-              </td>
-              <td>${escapeHTML(post.category || "General")}</td>
-              <td>
-                <span class="status-badge status-${status}">
-                  ${status === "published" ? "Published" : "Draft"}
-                </span>
-              </td>
-              <td>
-                <div class="post-actions">
-                  <button
-                    type="button"
-                    class="post-action edit-action"
-                    data-edit-post="${escapeHTML(post.id)}"
-                  >Edit</button>
-
-                  <button
-                    type="button"
-                    class="post-action delete-action"
-                    data-delete-post="${escapeHTML(post.id)}"
-                  >Delete</button>
-                </div>
-              </td>
-            </tr>
-          `;
+          const status = post.status === "published" ? "published" : "draft";
+          return `<tr>
+            <td class="post-title-cell">${escapeHTML(post.title)}</td>
+            <td>${escapeHTML(post.category || "General")}</td>
+            <td><span class="status-badge status-${status}">${status === "published" ? "Published" : "Draft"}</span></td>
+            <td><div class="post-actions">
+              <button type="button" class="post-action edit-action" data-edit-post="${escapeHTML(post._id)}">Edit</button>
+              <button type="button" class="post-action delete-action" data-delete-post="${escapeHTML(post._id)}">Delete</button>
+            </div></td>
+          </tr>`;
         }).join("");
-
       } catch (error) {
         console.error("Dashboard loading error:", error);
-        postsTableBody.innerHTML = `
-          <tr>
-            <td colspan="4" class="empty-state">
-              Unable to load your posts. Check browser storage.
-            </td>
-          </tr>
-        `;
+        postsTableBody.innerHTML = '<tr><td colspan="4" class="empty-state">Unable to load your posts.</td></tr>';
+        showDashboardMessage(error.message, "error");
       }
     }
 
-    // Handle Edit and Delete button clicks
-    postsTableBody.addEventListener("click", event => {
+    postsTableBody.addEventListener("click", async event => {
       const editButton = event.target.closest("[data-edit-post]");
       const deleteButton = event.target.closest("[data-delete-post]");
 
       if (editButton) {
-        const postId = editButton.dataset.editPost;
-
-        window.location.href =
-          `create-blog.html?edit=${encodeURIComponent(postId)}`;
+        window.location.href = `create-blog.html?edit=${encodeURIComponent(editButton.dataset.editPost)}`;
         return;
       }
 
-      if (deleteButton) {
+      if (deleteButton && window.confirm("Are you sure you want to delete this post?")) {
         const postId = deleteButton.dataset.deletePost;
 
-        if (!window.confirm("Are you sure you want to delete this post?")) {
-          return;
-        }
-
         try {
-          const allPosts = getAllPosts();
+          const response = await fetch(`http://localhost:5000/api/blogs/${encodeURIComponent(postId)}`, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          const data = await response.json();
 
-          const target = allPosts.find(
-            post => post.id === postId &&
-                    post.userId === currentUser.userId
-          );
-
-          if (!target) {
-            showDashboardMessage(
-              "Post not found or not owned by this account.",
-              "error"
-            );
-            return;
+          if (!response.ok) {
+            throw new Error(data.message || "Unable to delete the post.");
           }
 
-          const remainingPosts = allPosts.filter(
-            post => !(
-              post.id === postId &&
-              post.userId === currentUser.userId
-            )
-          );
-
-          localStorage.setItem(
-            postsKey,
-            JSON.stringify(remainingPosts)
-          );
-
           showDashboardMessage("Blog post deleted.", "success");
-          renderDashboard();
-
+          await loadDashboardPosts();
         } catch (error) {
           console.error("Delete error:", error);
-          showDashboardMessage(
-            "Unable to delete the post. Check browser storage.",
-            "error"
-          );
+          showDashboardMessage(error.message, "error");
         }
       }
     });
 
-    // Demo logout
-    document.getElementById("logoutButton").addEventListener(
-      "click",
-      () => {
-        sessionStorage.removeItem(sessionKey);
-        window.location.replace("login.html");
-      }
-    );
+    document.getElementById("logoutButton").addEventListener("click", () => {
+      localStorage.removeItem("blogspace_token");
+      sessionStorage.removeItem(sessionKey);
+      window.location.replace("login.html");
+    });
 
-    renderDashboard();
+    loadDashboardPosts();
   }
 }
 
@@ -756,7 +559,6 @@ const blogForm = document.getElementById("blogForm");
 
 if (blogForm) {
   const sessionKey = "blogspace_session";
-  const postsKey = "blogspace_posts";
 
   const titleInput = document.getElementById("blogTitle");
   const categoryInput = document.getElementById("blogCategory");
@@ -772,6 +574,7 @@ if (blogForm) {
   let currentUser = null;
   let editingPostId = null;
   let isSaving = false;
+  const token = localStorage.getItem("blogspace_token");
 
   function showBlogMessage(text, type) {
     blogMessage.textContent = text;
@@ -786,22 +589,6 @@ if (blogForm) {
     } catch {
       return null;
     }
-  }
-
-  function readPosts() {
-    const posts = JSON.parse(
-      localStorage.getItem(postsKey) || "[]"
-    );
-
-    if (!Array.isArray(posts)) {
-      throw new Error("Invalid saved post data.");
-    }
-
-    return posts;
-  }
-
-  function writePosts(posts) {
-    localStorage.setItem(postsKey, JSON.stringify(posts));
   }
 
   function setSavingState(saving, action = "") {
@@ -826,10 +613,10 @@ if (blogForm) {
 
   contentInput.addEventListener("input", updateCharacterCount);
 
-  // Check the demo login session
+  // Check the login session
   currentUser = readSession();
 
-  if (!currentUser || !currentUser.userId) {
+  if (!token || !currentUser?.userId) {
     window.location.replace("login.html");
   } else {
     initializeBlogEditor();
@@ -844,49 +631,43 @@ if (blogForm) {
     editingPostId = params.get("edit");
 
     if (editingPostId) {
-      try {
-        const posts = readPosts();
+      loadPostForEditing(editingPostId);
+    }
+  }
 
-        const post = posts.find(item =>
-          item.id === editingPostId &&
-          item.userId === currentUser.userId
-        );
+  async function loadPostForEditing(postId) {
+    try {
+      const response = await fetch("http://localhost:5000/api/blogs/my", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await response.json();
 
-        if (!post) {
-          editingPostId = null;
-          showBlogMessage(
-            "That post could not be found in your account.",
-            "error"
-          );
-          return;
-        }
-
-        titleInput.value = post.title || "";
-        categoryInput.value = post.category || "";
-        coverInput.value = post.cover || "";
-        contentInput.value = post.content || "";
-
-        editorHeading.textContent = "Edit your blog";
-        editorStatus.textContent =
-          post.status === "published" ? "Published post" : "Draft";
-
-        updateCharacterCount();
-
-        publishButton.textContent =
-          post.status === "published"
-            ? "Update & Publish →"
-            : "Publish Blog →";
-
-        // Add a separate update-as-draft action label when editing
-        saveDraftButton.textContent = "Save as Draft";
-
-      } catch (error) {
-        console.error("Unable to load post:", error);
-        showBlogMessage(
-          "Unable to load this post. Check browser storage.",
-          "error"
-        );
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load this post.");
       }
+
+      const post = (data.blogs || []).find(item => item._id === postId);
+
+      if (!post) {
+        editingPostId = null;
+        showBlogMessage("That post could not be found in your account.", "error");
+        return;
+      }
+
+      titleInput.value = post.title || "";
+      categoryInput.value = post.category || "";
+      coverInput.value = post.cover || "";
+      contentInput.value = post.content || "";
+      editorHeading.textContent = "Edit your blog";
+      editorStatus.textContent = post.status === "published" ? "Published post" : "Draft";
+      updateCharacterCount();
+      publishButton.textContent = post.status === "published"
+        ? "Update & Publish →"
+        : "Publish Blog →";
+      saveDraftButton.textContent = "Save as Draft";
+    } catch (error) {
+      console.error("Unable to load post:", error);
+      showBlogMessage(error.message, "error");
     }
   }
 
@@ -903,7 +684,7 @@ if (blogForm) {
     }
   }
 
-  function saveBlog(status) {
+  async function saveBlog(status) {
     if (isSaving) return;
 
     // Publishing requires all required fields to be valid.
@@ -961,56 +742,30 @@ if (blogForm) {
     setSavingState(true, status === "draft" ? "draft" : "publish");
 
     try {
-      const posts = readPosts();
-      const now = new Date().toISOString();
-
-      let existingPost = null;
-
-      if (editingPostId) {
-        existingPost = posts.find(item =>
-          item.id === editingPostId &&
-          item.userId === currentUser.userId
-        );
-
-        if (!existingPost) {
-          showBlogMessage(
-            "This post is no longer available in your account.",
-            "error"
-          );
-          return;
-        }
-      }
-
-      const post = {
-        id: existingPost
-          ? existingPost.id
-          : crypto.randomUUID(),
-        userId: currentUser.userId,
+      const payload = {
         title: title || "Untitled Draft",
         category: category || "Other",
         cover,
-        content,
+        content: content || " ",
         status,
-        createdAt: existingPost
-          ? existingPost.createdAt
-          : now,
-        updatedAt: now
+        tags: []
       };
+      const url = editingPostId
+        ? `http://localhost:5000/api/blogs/${encodeURIComponent(editingPostId)}`
+        : "http://localhost:5000/api/blogs";
+      const response = await fetch(url, {
+        method: editingPostId ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
 
-      let updatedPosts;
-
-      if (existingPost) {
-        updatedPosts = posts.map(item =>
-          item.id === existingPost.id &&
-          item.userId === currentUser.userId
-            ? post
-            : item
-        );
-      } else {
-        updatedPosts = [...posts, post];
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to save your blog.");
       }
-
-      writePosts(updatedPosts);
 
       showBlogMessage(
         status === "published"
@@ -1019,20 +774,12 @@ if (blogForm) {
         "success"
       );
 
-      // Return to Dashboard after the save succeeds.
-      // The Dashboard reads the same LocalStorage key.
       window.setTimeout(() => {
         window.location.href = "dashboard.html";
       }, 700);
-
     } catch (error) {
       console.error("Unable to save blog:", error);
-
-      showBlogMessage(
-        "Unable to save your blog. Check browser storage and try again.",
-        "error"
-      );
-
+      showBlogMessage(error.message, "error");
     } finally {
       setSavingState(false);
     }

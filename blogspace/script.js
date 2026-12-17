@@ -66,6 +66,18 @@ if (homeBlogList) {
     return post.author?.name || "BlogSpace Writer";
   }
 
+  function formatPublishedDate(post) {
+    const date = new Date(post.createdAt);
+
+    if (Number.isNaN(date.getTime())) return "";
+
+    return date.toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric"
+    });
+  }
+
   async function renderPublishedPosts() {
     const posts = await readPublishedPosts();
 
@@ -159,7 +171,10 @@ if (homeBlogList) {
 
       const meta = document.createElement("div");
       meta.className = "blog-meta";
-      meta.textContent = `By ${getAuthorName(post)}`;
+      const publicationDate = formatPublishedDate(post);
+      meta.textContent = publicationDate
+        ? `By ${getAuthorName(post)} · ${publicationDate}`
+        : `By ${getAuthorName(post)}`;
 
       const readButton = document.createElement("button");
       readButton.type = "button";
@@ -167,7 +182,8 @@ if (homeBlogList) {
       readButton.textContent = "Read article →";
 
       readButton.addEventListener("click", () => {
-        openArticle(post);
+        window.location.href =
+          `blog-details.html?id=${encodeURIComponent(post._id)}`;
       });
 
       body.append(categoryBadge, heading, excerpt, meta, readButton);
@@ -795,4 +811,90 @@ if (blogForm) {
     event.preventDefault();
     saveBlog("published");
   });
+}
+
+/* ===== Blog details page ===== */
+
+const blogDetails = document.getElementById("blogDetails");
+
+if (blogDetails) {
+  function detailsCoverUrl(value) {
+    if (!value) return "";
+
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" || url.protocol === "http:"
+        ? url.href
+        : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function detailsDate(value) {
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "";
+
+    return date.toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric"
+    });
+  }
+
+  function escapeDetailsHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[char]);
+  }
+
+  async function loadBlogDetails() {
+    const params = new URLSearchParams(window.location.search);
+    const blogId = params.get("id");
+
+    if (!blogId) {
+      blogDetails.innerHTML =
+        '<div class="blog-details-state"><h1>Blog unavailable</h1><p>No blog ID was provided.</p><a href="index.html" class="btn btn-primary">Back to Home</a></div>';
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/blogs/${encodeURIComponent(blogId)}`
+      );
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Blog unavailable.");
+      }
+
+      const blog = data.blog;
+      const coverUrl = detailsCoverUrl(blog.cover);
+      const authorName = blog.author?.name || "BlogSpace Writer";
+      const publishedDate = detailsDate(blog.createdAt);
+
+      blogDetails.innerHTML = `
+        ${coverUrl
+          ? `<img class="blog-details-cover" src="${escapeDetailsHTML(coverUrl)}" alt="Cover for ${escapeDetailsHTML(blog.title)}">`
+          : '<div class="blog-details-cover-placeholder" aria-hidden="true">BlogSpace</div>'}
+        <div class="blog-details-content">
+          <p class="eyebrow">${escapeDetailsHTML(blog.category || "Other")}</p>
+          <h1>${escapeDetailsHTML(blog.title)}</h1>
+          <p class="blog-details-meta">By ${escapeDetailsHTML(authorName)}${publishedDate ? ` · ${publishedDate}` : ""}</p>
+          <div class="blog-details-body">${escapeDetailsHTML(blog.content).replace(/\n/g, "<br>")}</div>
+        </div>
+      `;
+    } catch (error) {
+      console.error("Unable to load blog details:", error);
+      blogDetails.innerHTML =
+        `<div class="blog-details-state"><h1>Blog unavailable</h1><p>${escapeDetailsHTML(error.message)}</p><a href="index.html" class="btn btn-primary">Back to Home</a></div>`;
+    }
+  }
+
+  loadBlogDetails();
 }

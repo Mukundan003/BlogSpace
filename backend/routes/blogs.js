@@ -175,6 +175,41 @@ router.get("/my", authMiddleware, async (req, res) => {
     }
 });
 
+// GET: Retrieve one published blog
+router.get("/:id", async (req, res) => {
+    try {
+        const blogId = req.params.id;
+
+        if (!mongoose.isValidObjectId(blogId)) {
+            return res.status(400).json({
+                message: "Invalid blog ID"
+            });
+        }
+
+        const blog = await Blog.findOne({
+            _id: blogId,
+            status: "published"
+        }).populate("author", "name email");
+
+        if (!blog) {
+            return res.status(404).json({
+                message: "Blog not found"
+            });
+        }
+
+        res.status(200).json({
+            message: "Blog retrieved successfully!",
+            blog
+        });
+    } catch (error) {
+        console.error("Get Blog Error:", error);
+
+        res.status(500).json({
+            message: "Server error while retrieving blog"
+        });
+    }
+});
+
 // GET: Retrieve all blogs
 router.get("/", async (req, res) => {
     try {

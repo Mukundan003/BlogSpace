@@ -1680,3 +1680,50 @@ footer p {
     font-size: 16px;
   }
 }
+
+/* Narrow Create/Edit Blog layout for small mobile viewports. */
+@media (max-width: 390px) {
+  .create-blog-page .editor-heading {
+    width: 100%;
+    align-items: stretch;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .create-blog-page .editor-heading > div,
+  .create-blog-page .editor-draft-indicator {
+    width: 100%;
+  }
+
+  .create-blog-page .editor-draft-indicator {
+    margin-top: 8px;
+    white-space: nowrap;
+    text-align: center;
+  }
+
+  .create-blog-page .editor-actions {
+    width: 100%;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .create-blog-page .editor-actions > a,
+  .create-blog-page .editor-action-group,
+  .create-blog-page .editor-action-group .btn {
+    width: 100%;
+  }
+
+  .create-blog-page .editor-action-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .create-blog-page .editor-action-group .btn {
+    min-height: 46px;
+    padding: 10px 6px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}

@@ -409,15 +409,6 @@ if (loginForm) {
       // Save the backend token and user details
       localStorage.setItem("blogspace_token", data.token);
 
-      sessionStorage.setItem(
-        "blogspace_session",
-        JSON.stringify({
-          userId: data.user.id,
-          fullName: data.user.name,
-          email: data.user.email
-        })
-      );
-
       showLoginMessage("Login successful!", "success");
 
       window.location.href = "dashboard.html";
@@ -438,33 +429,20 @@ if (loginForm) {
 const dashboardPage = document.querySelector(".dashboard-page");
 
 if (dashboardPage) {
-  const sessionKey = "blogspace_session";
   const token = localStorage.getItem("blogspace_token");
-  let currentUser = null;
 
-  try {
-    currentUser = JSON.parse(sessionStorage.getItem(sessionKey) || "null");
-  } catch {
-    currentUser = null;
-  }
-
-  if (!token || !currentUser?.userId) {
+  if (!token) {
     window.location.replace("login.html");
   } else {
     initializeDashboard();
   }
 
-  function initializeDashboard() {
+  async function initializeDashboard() {
     const welcomeName = document.getElementById("welcomeName");
     const sidebarUserName = document.getElementById("sidebarUserName");
     const sidebarAvatar = document.getElementById("sidebarAvatar");
     const postsTableBody = document.getElementById("postsTableBody");
     const dashboardMessage = document.getElementById("dashboardMessage");
-    const firstName = currentUser.fullName.trim().split(/\s+/)[0];
-
-    welcomeName.textContent = firstName;
-    sidebarUserName.textContent = currentUser.fullName;
-    sidebarAvatar.textContent = firstName.charAt(0).toUpperCase();
 
     function showDashboardMessage(text, type) {
       dashboardMessage.textContent = text;
@@ -560,11 +538,102 @@ if (dashboardPage) {
 
     document.getElementById("logoutButton").addEventListener("click", () => {
       localStorage.removeItem("blogspace_token");
-      sessionStorage.removeItem(sessionKey);
       window.location.replace("login.html");
     });
 
-    loadDashboardPosts();
+    try {
+      const response = await fetch("http://localhost:5000/api/auth/me", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await response.json();
+
+      if ([401, 403, 404].includes(response.status)) {
+        localStorage.removeItem("blogspace_token");
+        window.location.replace("login.html");
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load profile.");
+      }
+
+      const fullName = data.user.name;
+      const firstName = fullName.trim().split(/\s+/)[0];
+      welcomeName.textContent = firstName;
+      sidebarUserName.textContent = fullName;
+      sidebarAvatar.textContent = firstName.charAt(0).toUpperCase();
+    } catch (error) {
+      console.error("Dashboard profile loading error:", error);
+      showDashboardMessage(error.message, "error");
+    }
+
+    await loadDashboardPosts();
+  }
+}
+
+/* ===== BlogSpace Profile functionality ===== */
+
+const profilePage = document.querySelector(".profile-page");
+
+if (profilePage) {
+  const token = localStorage.getItem("blogspace_token");
+  const nameElement = document.getElementById("profileName");
+  const emailElement = document.getElementById("profileEmail");
+  const createdAtElement = document.getElementById("profileCreatedAt");
+  const messageElement = document.getElementById("profileMessage");
+  const avatarElement = document.getElementById("profileAvatar");
+
+  function redirectInvalidSession() {
+    localStorage.removeItem("blogspace_token");
+    window.location.replace("login.html");
+  }
+
+  if (!token) {
+    redirectInvalidSession();
+  } else {
+    (async () => {
+      try {
+        const response = await fetch("http://localhost:5000/api/auth/me", {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const data = await response.json();
+
+        if ([401, 403, 404].includes(response.status)) {
+          redirectInvalidSession();
+          return;
+        }
+
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to load profile.");
+        }
+
+        nameElement.textContent = data.user.name;
+        emailElement.textContent = data.user.email;
+        avatarElement.textContent = data.user.name.trim().charAt(0).toUpperCase();
+        createdAtElement.textContent = data.user.createdAt
+          ? new Date(data.user.createdAt).toLocaleDateString(undefined, {
+              year: "numeric",
+              month: "long",
+              day: "numeric"
+            })
+          : "Unavailable";
+      } catch (error) {
+        console.error("Profile loading error:", error);
+        messageElement.textContent =
+          error instanceof TypeError
+            ? "Unable to connect to the server."
+            : error.message;
+        messageElement.className = "form-message error";
+      }
+    })();
+  }
+
+  const logoutButton = document.getElementById("profileLogoutButton");
+  if (logoutButton) {
+    logoutButton.addEventListener("click", () => {
+      localStorage.removeItem("blogspace_token");
+      window.location.replace("login.html");
+    });
   }
 }
 
@@ -573,8 +642,6 @@ if (dashboardPage) {
 const blogForm = document.getElementById("blogForm");
 
 if (blogForm) {
-  const sessionKey = "blogspace_session";
-
   const titleInput = document.getElementById("blogTitle");
   const categoryInput = document.getElementById("blogCategory");
   const coverInput = document.getElementById("blogCover");
@@ -587,7 +654,6 @@ if (blogForm) {
   const editorHeading = document.getElementById("editorHeading");
   const editorStatus = document.getElementById("editorStatus");
 
-  let currentUser = null;
   let editingPostId = null;
   let isSaving = false;
   const token = localStorage.getItem("blogspace_token");
@@ -595,16 +661,6 @@ if (blogForm) {
   function showBlogMessage(text, type) {
     blogMessage.textContent = text;
     blogMessage.className = `form-message ${type}`;
-  }
-
-  function readSession() {
-    try {
-      return JSON.parse(
-        sessionStorage.getItem(sessionKey) || "null"
-      );
-    } catch {
-      return null;
-    }
   }
 
   function setSavingState(saving, action = "") {
@@ -629,25 +685,41 @@ if (blogForm) {
 
   contentInput.addEventListener("input", updateCharacterCount);
 
-  // Check the login session
-  currentUser = readSession();
-
-  if (!token || !currentUser?.userId) {
+  if (!token) {
     window.location.replace("login.html");
   } else {
     initializeBlogEditor();
   }
 
-  function initializeBlogEditor() {
-    document.getElementById("editorUserName").textContent =
-      currentUser.fullName || "Writer";
+  async function initializeBlogEditor() {
+    try {
+      const response = await fetch("http://localhost:5000/api/auth/me", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await response.json();
 
-    // Read the optional post ID from the Dashboard's Edit link
-    const params = new URLSearchParams(window.location.search);
-    editingPostId = params.get("edit");
+      if ([401, 403, 404].includes(response.status)) {
+        localStorage.removeItem("blogspace_token");
+        window.location.replace("login.html");
+        return;
+      }
 
-    if (editingPostId) {
-      loadPostForEditing(editingPostId);
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load profile.");
+      }
+
+      document.getElementById("editorUserName").textContent =
+        data.user.name || "Writer";
+
+      const params = new URLSearchParams(window.location.search);
+      editingPostId = params.get("edit");
+
+      if (editingPostId) {
+        loadPostForEditing(editingPostId);
+      }
+    } catch (error) {
+      console.error("Blog editor profile loading error:", error);
+      showBlogMessage(error.message, "error");
     }
   }
 

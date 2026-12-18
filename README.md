@@ -16,6 +16,8 @@ Module 03 integrates MongoDB-backed blog data with the frontend and adds individ
 - Search and category filtering
 - Individual blog details page
 - Author-scoped dashboard CRUD operations
+- Protected user profile data loaded from `/api/auth/me`
+- Profile page linked from the dashboard
 - Loading, empty and error states
 - Protected API routes and ownership checks
 
@@ -94,6 +96,7 @@ Base URL: `http://localhost:5000/api`
 |---|---|---|---|
 | POST | `/auth/register` | Public | Register a user |
 | POST | `/auth/login` | Public | Log in and receive a JWT |
+| GET | `/auth/me` | JWT | Retrieve the logged-in user's name, email, and account creation date |
 
 ### Blogs
 
@@ -120,6 +123,8 @@ Authorization: Bearer YOUR_JWT_TOKEN
 
 - Passwords are stored as bcrypt hashes.
 - JWTs are required for protected routes.
+- Profile requests return only safe user fields; password hashes are never returned.
+- Dashboard and profile identity data are loaded from protected backend endpoints rather than trusted from browser session storage.
 - Blog update/delete operations verify author ownership.
 - `.env` and environment-specific `.env` files are ignored.
 - `backend/.env.example` contains placeholders only.

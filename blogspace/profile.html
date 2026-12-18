@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile | BlogSpace</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body class="profile-page">
+
+  <aside class="dashboard-sidebar">
+    <a href="index.html" class="logo">Blog<span>Space.</span></a>
+
+    <p class="sidebar-label">WORKSPACE</p>
+
+    <nav class="sidebar-nav">
+      <a href="dashboard.html" class="sidebar-link">
+        <span>▦</span> Dashboard
+      </a>
+      <a href="dashboard.html#myPosts" class="sidebar-link">
+        <span>▤</span> My Blogs
+      </a>
+      <a href="create-blog.html" class="sidebar-link">
+        <span>＋</span> Create Blog
+      </a>
+      <a href="profile.html" class="sidebar-link active">
+        <span>◎</span> Profile
+      </a>
+      <a href="index.html" class="sidebar-link">
+        <span>⌂</span> Visit Website
+      </a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <button type="button" id="profileLogoutButton"
+        class="sidebar-link logout-button">
+        <span>↪</span> Log Out
+      </button>
+    </div>
+  </aside>
+
+  <main class="dashboard-main profile-main">
+    <header class="dashboard-header">
+      <div>
+        <p class="eyebrow">ACCOUNT DETAILS</p>
+        <h1>Profile</h1>
+        <p class="dashboard-subtitle">
+          View information for your logged-in account.
+        </p>
+      </div>
+    </header>
+
+    <section class="profile-card" aria-label="User profile">
+      <div class="profile-avatar" id="profileAvatar" aria-hidden="true">U</div>
+      <dl class="profile-details">
+        <div>
+          <dt>Name</dt>
+          <dd id="profileName">Loading...</dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd id="profileEmail">Loading...</dd>
+        </div>
+        <div>
+          <dt>Member since</dt>
+          <dd id="profileCreatedAt">Loading...</dd>
+        </div>
+      </dl>
+      <p id="profileMessage" class="form-message"
+        role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+</body>
+</html>

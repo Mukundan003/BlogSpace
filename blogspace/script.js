@@ -28,6 +28,14 @@ try {
   );
 }
 
+document.documentElement.classList.add("js");
+
+requestAnimationFrame(() => {
+  requestAnimationFrame(() => {
+    document.body.classList.add("page-ready");
+  });
+});
+
 /* ===== BlogSpace Home page: published articles ===== */
 
 const homeMenuToggle = document.querySelector(".home-menu-toggle");
@@ -226,7 +234,8 @@ if (homeBlogList) {
       const readButton = document.createElement("button");
       readButton.type = "button";
       readButton.className = "read-article-button";
-      readButton.textContent = "Read article →";
+      readButton.innerHTML =
+        'Read article <span class="read-arrow" aria-hidden="true">→</span>';
 
       readButton.addEventListener("click", () => {
         window.location.href =
@@ -482,21 +491,31 @@ if (dashboardPage) {
   const dashboardMenuToggle = document.getElementById("dashboardMenuToggle");
   const dashboardMobileNavigation =
     document.getElementById("dashboardMobileNavigation");
+  const dashboardMobileBackdrop =
+    document.getElementById("dashboardMobileBackdrop");
 
   function closeDashboardMenu() {
     if (!dashboardMobileNavigation || !dashboardMenuToggle) return;
     dashboardMobileNavigation.classList.remove("open");
+    dashboardMobileBackdrop?.classList.remove("open");
+    dashboardPage.classList.remove("dashboard-menu-open");
     dashboardMenuToggle.setAttribute("aria-expanded", "false");
     dashboardMenuToggle.setAttribute(
       "aria-label",
       "Open dashboard navigation"
     );
+    document.body.classList.remove("dashboard-menu-open");
   }
 
   if (dashboardMenuToggle && dashboardMobileNavigation) {
     dashboardMenuToggle.addEventListener("click", () => {
       const isOpen =
-        dashboardMobileNavigation.classList.toggle("open");
+        !dashboardMobileNavigation.classList.contains("open");
+
+      dashboardMobileNavigation.classList.toggle("open", isOpen);
+      dashboardMobileBackdrop?.classList.toggle("open", isOpen);
+      dashboardPage.classList.toggle("dashboard-menu-open", isOpen);
+      document.body.classList.toggle("dashboard-menu-open", isOpen);
       dashboardMenuToggle.setAttribute("aria-expanded", String(isOpen));
       dashboardMenuToggle.setAttribute(
         "aria-label",
@@ -512,10 +531,18 @@ if (dashboardPage) {
         link.addEventListener("click", closeDashboardMenu);
       });
 
+    dashboardMobileBackdrop?.addEventListener("click", closeDashboardMenu);
+
     document.addEventListener("keydown", event => {
       if (event.key === "Escape") {
         closeDashboardMenu();
         dashboardMenuToggle.focus();
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      if (window.innerWidth > 650) {
+        closeDashboardMenu();
       }
     });
   }

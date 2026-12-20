@@ -1163,6 +1163,72 @@ footer p {
   }
 }
 
+@media (max-width: 600px) {
+  .dashboard-page .table-wrapper {
+    overflow-x: visible;
+  }
+
+  .dashboard-page .posts-table,
+  .dashboard-page .posts-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .dashboard-page .posts-table thead {
+    display: none;
+  }
+
+  .dashboard-page .posts-table tbody tr {
+    display: block;
+    margin: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #ffffff;
+  }
+
+  .dashboard-page .posts-table td {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    border-top: 1px solid #edf0f5;
+    overflow-wrap: anywhere;
+  }
+
+  .dashboard-page .posts-table td:first-child {
+    border-top: 0;
+  }
+
+  .dashboard-page .posts-table td::before {
+    flex: 0 0 72px;
+    color: var(--muted);
+    content: attr(data-mobile-label);
+    font-size: 11px;
+    font-weight: 800;
+  }
+
+  .dashboard-page .posts-table td.post-title-cell {
+    min-width: 0;
+  }
+
+  .dashboard-page .posts-table td.post-title-cell::before {
+    content: "Blog title: ";
+  }
+
+  .dashboard-page .posts-table td.empty-state {
+    display: block;
+  }
+
+  .dashboard-page .posts-table td.empty-state::before {
+    content: none;
+  }
+
+  .dashboard-page .post-actions {
+    flex-wrap: wrap;
+  }
+}
+
 /* ===== BlogSpace Create Blog Editor ===== */
 
 .create-blog-page {
@@ -1691,15 +1757,16 @@ footer p {
     gap: 8px;
   }
 
-  .create-blog-page .editor-heading > div,
-  .create-blog-page .editor-draft-indicator {
+  .create-blog-page .editor-heading > div {
     width: 100%;
   }
 
   .create-blog-page .editor-draft-indicator {
+    width: fit-content;
+    max-width: 100%;
     margin-top: 8px;
-    white-space: nowrap;
-    text-align: center;
+    white-space: normal;
+    text-align: left;
   }
 
   .create-blog-page .editor-actions {
@@ -1716,14 +1783,14 @@ footer p {
 
   .create-blog-page .editor-action-group {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
 
   .create-blog-page .editor-action-group .btn {
     min-height: 46px;
     padding: 10px 6px;
-    font-size: 12px;
-    white-space: nowrap;
+    font-size: 13px;
+    white-space: normal;
   }
 }

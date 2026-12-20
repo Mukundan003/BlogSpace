@@ -6,43 +6,69 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BlogSpace | Discover Stories</title>
   <link rel="stylesheet" href="style.css">
+  <script src="config.js"></script>
   <script src="script.js" defer></script>
 </head>
-<body>
+<body class="home-page">
   <header class="navbar">
     <a href="index.html" class="logo">Blog<span>Space.</span></a>
 
-    
-<nav class="nav-links">
-  <a href="index.html" class="active">Home</a>
-  <a href="#latest">Explore</a>
-  <a href="login.html">Login</a>
-  <a href="dashboard.html">Dashboard</a>
-</nav>
+    <button
+      type="button"
+      class="home-menu-toggle"
+      aria-expanded="false"
+      aria-controls="homeNavigation"
+      aria-label="Open navigation"
+    >
+      <span></span><span></span><span></span>
+    </button>
 
-<a href="register.html" class="btn btn-primary">Get Started</a>
+    <nav id="homeNavigation" class="nav-links home-navigation">
+      <a href="index.html" class="active">Home</a>
+      <a href="#latest">Explore</a>
+      <a href="login.html">Login</a>
+      <a href="dashboard.html">Dashboard</a>
+    </nav>
 
-    <a href="register.html" class="btn btn-primary">Get Started</a>
+    <a href="register.html" class="btn btn-primary home-header-cta">Get Started</a>
   </header>
 
   <main>
     <section class="hero">
-      <p class="eyebrow">YOUR SPACE. YOUR STORIES.</p>
-      <h1>Ideas worth sharing.<br>
-        <span>Stories worth reading.</span>
-      </h1>
-      <p class="hero-text">
-        Discover fresh perspectives, share your knowledge,
-        and connect with a community of curious minds.
-      </p>
-      <div class="hero-actions">
-        <a href="register.html" class="btn btn-primary">
-          Start Writing →
-        </a>
-        <a href="#latest" class="btn btn-outline">
-          Explore Blogs
-        </a>
+      <div class="hero-content">
+        <p class="eyebrow">YOUR SPACE. YOUR STORIES.</p>
+        <h1>Ideas worth sharing.<br>
+          <span>Stories worth reading.</span>
+        </h1>
+        <p class="hero-text">
+          Discover fresh perspectives, share your knowledge,
+          and connect with a community of curious minds.
+        </p>
+        <div class="hero-actions">
+          <a href="register.html" class="btn btn-primary">
+            Start Writing →
+          </a>
+          <a href="#latest" class="btn btn-outline">
+            Explore Blogs
+          </a>
+        </div>
       </div>
+
+      <svg class="hero-botanical" viewBox="0 0 360 430" role="img" aria-label="" aria-hidden="true">
+        <path d="M178 405C180 320 172 238 205 145" fill="none" stroke="#26495C" stroke-width="2"/>
+        <path d="M181 349C143 315 112 297 82 298" fill="none" stroke="#26495C" stroke-width="2"/>
+        <path d="M180 319C220 282 249 256 274 240" fill="none" stroke="#26495C" stroke-width="2"/>
+        <path d="M188 255C151 226 132 196 120 164" fill="none" stroke="#26495C" stroke-width="2"/>
+        <path d="M197 195C231 176 254 148 269 117" fill="none" stroke="#26495C" stroke-width="2"/>
+        <path d="M82 298C55 289 44 268 49 242C76 246 94 264 82 298Z" fill="#C4A35A" fill-opacity=".72" stroke="#26495C" stroke-width="1.5"/>
+        <path d="M274 240C301 230 318 209 318 182C289 184 273 204 274 240Z" fill="#C66B3D" fill-opacity=".68" stroke="#26495C" stroke-width="1.5"/>
+        <path d="M120 164C91 156 76 137 77 110C105 112 124 133 120 164Z" fill="#C4A35A" fill-opacity=".62" stroke="#26495C" stroke-width="1.5"/>
+        <path d="M269 117C294 104 305 82 301 58C273 63 258 84 269 117Z" fill="#C66B3D" fill-opacity=".58" stroke="#26495C" stroke-width="1.5"/>
+        <path d="M193 218C215 238 235 239 255 228C242 207 216 198 193 218Z" fill="#E5E5DC" stroke="#26495C" stroke-width="1.5"/>
+        <path d="M176 322C145 324 128 341 123 366C151 371 174 355 176 322Z" fill="#E5E5DC" stroke="#26495C" stroke-width="1.5"/>
+        <circle cx="205" cy="145" r="5" fill="#C4A35A"/>
+        <path d="M150 405C203 405 252 410 292 405" fill="none" stroke="#C66B3D" stroke-width="1.5" opacity=".75"/>
+      </svg>
     </section>
 
 

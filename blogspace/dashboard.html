@@ -6,9 +6,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard | BlogSpace</title>
   <link rel="stylesheet" href="style.css">
+  <script src="config.js"></script>
   <script src="script.js" defer></script>
 </head>
 <body class="dashboard-page">
+
+  <header class="dashboard-mobile-header">
+    <a href="index.html" class="logo">Blog<span>Space.</span></a>
+    <button
+      type="button"
+      id="dashboardMenuToggle"
+      class="dashboard-menu-toggle"
+      aria-expanded="false"
+      aria-controls="dashboardMobileNavigation"
+      aria-label="Open dashboard navigation"
+    >
+      <span></span><span></span><span></span>
+    </button>
+    <nav id="dashboardMobileNavigation" class="dashboard-mobile-navigation">
+      <a href="dashboard.html" class="sidebar-link active" data-dashboard-menu-link>Dashboard</a>
+      <a href="#myPosts" class="sidebar-link" data-dashboard-menu-link>My Blogs</a>
+      <a href="create-blog.html" class="sidebar-link" data-dashboard-menu-link>Create Blog</a>
+      <a href="profile.html" class="sidebar-link" data-dashboard-menu-link>Profile</a>
+      <a href="index.html" class="sidebar-link" data-dashboard-menu-link>Visit Website</a>
+      <button type="button" id="mobileLogoutButton"
+        class="sidebar-link logout-button" data-dashboard-logout>
+        Log Out
+      </button>
+    </nav>
+  </header>
 
   <aside class="dashboard-sidebar">
     <a href="index.html" class="logo">Blog<span>Space.</span></a>
@@ -77,7 +103,7 @@
     <section class="stats-grid" aria-label="Blog statistics">
 
       <article class="stat-card">
-        <div class="stat-icon purple-icon">▤</div>
+        <div class="stat-icon">▤</div>
         <p>Total Posts</p>
         <h2 id="totalPosts">0</h2>
         <span>All your blog entries</span>

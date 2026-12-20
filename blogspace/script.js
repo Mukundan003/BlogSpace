@@ -1,4 +1,56 @@
+const configuredApiUrl =
+  typeof window.BLOGSPACE_API_URL === "string"
+    ? window.BLOGSPACE_API_URL.trim()
+    : "";
+
+let API_BASE_URL = "";
+
+try {
+  if (!configuredApiUrl) {
+    throw new Error("BLOGSPACE_API_URL is missing.");
+  }
+
+  const parsedApiUrl = new URL(configuredApiUrl);
+
+  if (!["http:", "https:"].includes(parsedApiUrl.protocol)) {
+    throw new Error("BLOGSPACE_API_URL must use http or https.");
+  }
+
+  if (parsedApiUrl.username || parsedApiUrl.password) {
+    throw new Error("BLOGSPACE_API_URL must not include credentials.");
+  }
+
+  API_BASE_URL = parsedApiUrl.toString().replace(/\/$/, "");
+} catch (error) {
+  console.error(
+    "BlogSpace API configuration error:",
+    error instanceof Error ? error.message : "Invalid BLOGSPACE_API_URL."
+  );
+}
+
 /* ===== BlogSpace Home page: published articles ===== */
+
+const homeMenuToggle = document.querySelector(".home-menu-toggle");
+const homeNavigation = document.getElementById("homeNavigation");
+
+if (homeMenuToggle && homeNavigation) {
+  homeMenuToggle.addEventListener("click", () => {
+    const isOpen = homeNavigation.classList.toggle("open");
+    homeMenuToggle.setAttribute("aria-expanded", String(isOpen));
+    homeMenuToggle.setAttribute(
+      "aria-label",
+      isOpen ? "Close navigation" : "Open navigation"
+    );
+  });
+
+  homeNavigation.addEventListener("click", event => {
+    if (event.target.closest("a")) {
+      homeNavigation.classList.remove("open");
+      homeMenuToggle.setAttribute("aria-expanded", "false");
+      homeMenuToggle.setAttribute("aria-label", "Open navigation");
+    }
+  });
+}
 
 const homeBlogList = document.getElementById("blogList");
 
@@ -31,7 +83,7 @@ if (homeBlogList) {
 
       const query = params.toString();
       const response = await fetch(
-        `http://localhost:5000/api/blogs${query ? `?${query}` : ""}`
+        `${API_BASE_URL}/api/blogs${query ? `?${query}` : ""}`
       );
       const data = await response.json();
 
@@ -268,9 +320,6 @@ document.querySelectorAll("[data-toggle-password]").forEach(button => {
   });
 });
 
-// Hash a demo password before storing it.
-// This is educational only, not production authentication.
-
 /* ===== Registration using Backend API ===== */
 
 const registerForm = document.getElementById("registerForm");
@@ -326,7 +375,7 @@ if (registerForm) {
 
     try {
       const response = await fetch(
-        "http://localhost:5000/api/auth/register",
+        `${API_BASE_URL}/api/auth/register`,
         {
           method: "POST",
           headers: {
@@ -390,7 +439,7 @@ if (loginForm) {
 
     try {
       const response = await fetch(
-        "http://localhost:5000/api/auth/login",
+        `${API_BASE_URL}/api/auth/login`,
         {
           method: "POST",
           headers: {
@@ -430,6 +479,46 @@ const dashboardPage = document.querySelector(".dashboard-page");
 
 if (dashboardPage) {
   const token = localStorage.getItem("blogspace_token");
+  const dashboardMenuToggle = document.getElementById("dashboardMenuToggle");
+  const dashboardMobileNavigation =
+    document.getElementById("dashboardMobileNavigation");
+
+  function closeDashboardMenu() {
+    if (!dashboardMobileNavigation || !dashboardMenuToggle) return;
+    dashboardMobileNavigation.classList.remove("open");
+    dashboardMenuToggle.setAttribute("aria-expanded", "false");
+    dashboardMenuToggle.setAttribute(
+      "aria-label",
+      "Open dashboard navigation"
+    );
+  }
+
+  if (dashboardMenuToggle && dashboardMobileNavigation) {
+    dashboardMenuToggle.addEventListener("click", () => {
+      const isOpen =
+        dashboardMobileNavigation.classList.toggle("open");
+      dashboardMenuToggle.setAttribute("aria-expanded", String(isOpen));
+      dashboardMenuToggle.setAttribute(
+        "aria-label",
+        isOpen
+          ? "Close dashboard navigation"
+          : "Open dashboard navigation"
+      );
+    });
+
+    dashboardMobileNavigation
+      .querySelectorAll("[data-dashboard-menu-link]")
+      .forEach(link => {
+        link.addEventListener("click", closeDashboardMenu);
+      });
+
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        closeDashboardMenu();
+        dashboardMenuToggle.focus();
+      }
+    });
+  }
 
   if (!token) {
     window.location.replace("login.html");
@@ -463,7 +552,7 @@ if (dashboardPage) {
       postsTableBody.innerHTML = '<tr><td colspan="4" class="empty-state">Loading your posts...</td></tr>';
 
       try {
-        const response = await fetch("http://localhost:5000/api/blogs/my", {
+        const response = await fetch(`${API_BASE_URL}/api/blogs/my`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         const data = await response.json();
@@ -489,9 +578,9 @@ if (dashboardPage) {
           const status = post.status === "published" ? "published" : "draft";
           return `<tr>
             <td class="post-title-cell">${escapeHTML(post.title)}</td>
-            <td>${escapeHTML(post.category || "General")}</td>
-            <td><span class="status-badge status-${status}">${status === "published" ? "Published" : "Draft"}</span></td>
-            <td><div class="post-actions">
+            <td data-mobile-label="Category: ">${escapeHTML(post.category || "General")}</td>
+            <td data-mobile-label="Status: "><span class="status-badge status-${status}">${status === "published" ? "Published" : "Draft"}</span></td>
+            <td data-mobile-label="Actions: "><div class="post-actions">
               <button type="button" class="post-action edit-action" data-edit-post="${escapeHTML(post._id)}">Edit</button>
               <button type="button" class="post-action delete-action" data-delete-post="${escapeHTML(post._id)}">Delete</button>
             </div></td>
@@ -517,7 +606,7 @@ if (dashboardPage) {
         const postId = deleteButton.dataset.deletePost;
 
         try {
-          const response = await fetch(`http://localhost:5000/api/blogs/${encodeURIComponent(postId)}`, {
+          const response = await fetch(`${API_BASE_URL}/api/blogs/${encodeURIComponent(postId)}`, {
             method: "DELETE",
             headers: { Authorization: `Bearer ${token}` }
           });
@@ -536,13 +625,18 @@ if (dashboardPage) {
       }
     });
 
-    document.getElementById("logoutButton").addEventListener("click", () => {
-      localStorage.removeItem("blogspace_token");
-      window.location.replace("login.html");
-    });
+    document
+      .querySelectorAll("[data-dashboard-logout], #logoutButton")
+      .forEach(logoutButton => {
+        logoutButton.addEventListener("click", () => {
+          closeDashboardMenu();
+          localStorage.removeItem("blogspace_token");
+          window.location.replace("login.html");
+        });
+      });
 
     try {
-      const response = await fetch("http://localhost:5000/api/auth/me", {
+      const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await response.json();
@@ -593,7 +687,7 @@ if (profilePage) {
   } else {
     (async () => {
       try {
-        const response = await fetch("http://localhost:5000/api/auth/me", {
+        const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         const data = await response.json();
@@ -693,7 +787,7 @@ if (blogForm) {
 
   async function initializeBlogEditor() {
     try {
-      const response = await fetch("http://localhost:5000/api/auth/me", {
+      const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await response.json();
@@ -725,7 +819,7 @@ if (blogForm) {
 
   async function loadPostForEditing(postId) {
     try {
-      const response = await fetch("http://localhost:5000/api/blogs/my", {
+      const response = await fetch(`${API_BASE_URL}/api/blogs/my`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await response.json();
@@ -843,8 +937,8 @@ if (blogForm) {
           .filter(Boolean)
       };
       const url = editingPostId
-        ? `http://localhost:5000/api/blogs/${encodeURIComponent(editingPostId)}`
-        : "http://localhost:5000/api/blogs";
+        ? `${API_BASE_URL}/api/blogs/${encodeURIComponent(editingPostId)}`
+        : `${API_BASE_URL}/api/blogs`;
       const response = await fetch(url, {
         method: editingPostId ? "PUT" : "POST",
         headers: {
@@ -941,7 +1035,7 @@ if (blogDetails) {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/blogs/${encodeURIComponent(blogId)}`
+        `${API_BASE_URL}/api/blogs/${encodeURIComponent(blogId)}`
       );
       const data = await response.json();
 

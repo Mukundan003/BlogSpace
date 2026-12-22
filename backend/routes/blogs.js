@@ -254,7 +254,7 @@ router.get("/:id", async (req, res) => {
         const blog = await Blog.findOne({
             _id: blogId,
             status: "published"
-        }).populate("author", "name email");
+        }).populate("author", "name");
 
         if (!blog) {
             return res.status(404).json({
@@ -305,7 +305,7 @@ router.get("/", async (req, res) => {
         }
 
         const blogs = await Blog.find(query)
-            .populate("author", "name email")
+            .populate("author", "name")
             .sort({ createdAt: -1 });
 
         res.status(200).json({
